@@ -1,13 +1,13 @@
 package ua.airline.model;
 
+import ua.airline.util.AirlineUtils;
 import ua.common.BaseEntity;
 
 import java.time.LocalDateTime;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Mutable flight entity whose operational {@link FlightStatus} can change over time.
+ * Mutable flight entity whose {@link FlightStatus} can be updated over time.
  */
 public class Flight extends BaseEntity {
 
@@ -27,69 +27,12 @@ public class Flight extends BaseEntity {
             FlightStatus status
     ) {
         super();
-        this.flightNumber = validateFlightNumber(flightNumber);
-        this.departureAirport = validateDepartureAirport(departureAirport);
-        this.arrivalAirport = validateArrivalAirport(arrivalAirport, this.departureAirport);
-        this.departureTime = validateDepartureTime(departureTime);
-        this.arrivalTime = validateArrivalTime(arrivalTime, this.departureTime);
-        this.status = validateStatus(status);
-    }
-
-    private static String validateFlightNumber(String flightNumber) {
-        if (flightNumber == null || flightNumber.isBlank()) {
-            throw new IllegalArgumentException(
-                    "flightNumber: expected non-blank String (e.g. PS-101), got: "
-                            + (flightNumber == null ? "null" : "\"" + flightNumber + "\"")
-            );
-        }
-        return flightNumber.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private static Airport validateDepartureAirport(Airport airport) {
-        if (airport == null) {
-            throw new IllegalArgumentException("departureAirport: expected non-null Airport, got: null");
-        }
-        return airport;
-    }
-
-    private static Airport validateArrivalAirport(Airport arrival, Airport departure) {
-        if (arrival == null) {
-            throw new IllegalArgumentException("arrivalAirport: expected non-null Airport, got: null");
-        }
-        if (departure != null && arrival.equals(departure)) {
-            throw new IllegalArgumentException(
-                    "arrivalAirport: expected airport different from " + departure.iataCode()
-                            + ", got: " + arrival.iataCode()
-            );
-        }
-        return arrival;
-    }
-
-    private static LocalDateTime validateDepartureTime(LocalDateTime departureTime) {
-        if (departureTime == null) {
-            throw new IllegalArgumentException("departureTime: expected non-null LocalDateTime, got: null");
-        }
-        return departureTime;
-    }
-
-    private static LocalDateTime validateArrivalTime(LocalDateTime arrivalTime, LocalDateTime departureTime) {
-        if (arrivalTime == null) {
-            throw new IllegalArgumentException("arrivalTime: expected non-null LocalDateTime, got: null");
-        }
-        if (departureTime != null && !arrivalTime.isAfter(departureTime)) {
-            throw new IllegalArgumentException(
-                    "arrivalTime: expected timestamp strictly after " + departureTime
-                            + ", got: " + arrivalTime
-            );
-        }
-        return arrivalTime;
-    }
-
-    private static FlightStatus validateStatus(FlightStatus status) {
-        if (status == null) {
-            throw new IllegalArgumentException("status: expected non-null FlightStatus, got: null");
-        }
-        return status;
+        this.flightNumber = AirlineUtils.validateFlightNumber(flightNumber);
+        this.departureAirport = AirlineUtils.validateDepartureAirport(departureAirport);
+        this.arrivalAirport = AirlineUtils.validateArrivalAirport(arrivalAirport, this.departureAirport);
+        this.departureTime = AirlineUtils.validateDepartureTime(departureTime);
+        this.arrivalTime = AirlineUtils.validateArrivalTime(arrivalTime, this.departureTime);
+        this.status = AirlineUtils.validateFlightStatus(status);
     }
 
     public String getFlightNumber() {
@@ -117,13 +60,14 @@ public class Flight extends BaseEntity {
     }
 
     public final void setStatus(FlightStatus status) {
-        this.status = validateStatus(status);
+        this.status = AirlineUtils.validateFlightStatus(status);
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof Flight other)) return false;
+        if (o == null || getClass() != o.getClass()) return false;
+        Flight other = (Flight) o;
         return Objects.equals(flightNumber, other.flightNumber);
     }
 
@@ -138,9 +82,10 @@ public class Flight extends BaseEntity {
                 "flightNumber='" + flightNumber + '\'' +
                 ", departureAirport=" + departureAirport.iataCode() +
                 ", arrivalAirport=" + arrivalAirport.iataCode() +
-                ", departureTime=" + departureTime +
-                ", arrivalTime=" + arrivalTime +
+                ", departureTime=" + AirlineUtils.formatDateTime(departureTime) +
+                ", arrivalTime=" + AirlineUtils.formatDateTime(arrivalTime) +
                 ", status=" + status +
+                ", createdAt=" + AirlineUtils.formatDateTime(getCreatedAt()) +
                 '}';
     }
 }

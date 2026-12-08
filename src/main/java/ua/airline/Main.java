@@ -15,7 +15,7 @@ public class Main {
 
     public static void main(String[] args) {
         System.out.println("=== 1. Створення record і звернення до компонентів ===");
-        Airport kbp = Airport.of("kbp", "Kyiv");
+        Airport kbp = Airport.of("  kbp ", "Kyiv");
         Airport waw = Airport.of("waw", "Warsaw");
         Passenger passenger = new Passenger(
                 "AB123456",
@@ -50,7 +50,7 @@ public class Main {
         System.out.println("Дія після зміни статусу на " + flight.getStatus() + ": "
                 + AirlineUtils.availableAction(flight.getStatus()));
         double businessPrice = AirlineUtils.calculateFare(2500.0, SeatClass.BUSINESS);
-        System.out.println("Вартість бізнес-квитка від бази 2500.0: " + businessPrice);
+        System.out.println("Вартість бізнес-квитка від бази 2500.0: " + AirlineUtils.formatMoney(businessPrice));
 
         System.out.println("\n=== 4. Невалідний record у try/catch ===");
         try {
@@ -79,6 +79,9 @@ public class Main {
         System.out.println("kbp.equals(kbpCopy): " + kbp.equals(kbpCopy));
         System.out.println("Однакові hashCode: " + (kbp.hashCode() == kbpCopy.hashCode())
                 + " (" + kbp.hashCode() + " vs " + kbpCopy.hashCode() + ")");
+
+        // Does not compile because record components are implicitly final and immutable:
+        // kbp.iataCode() = "WAW";
 
         System.out.println("\n=== 6. Згенерований toString() для record ===");
         FlightTicket ticket = FlightTicket.of(flight, passenger, SeatClass.ECONOMY, 2500.0);

@@ -1,6 +1,6 @@
 package ua.airline.model;
 
-import java.util.Objects;
+import ua.airline.util.AirlineUtils;
 
 /**
  * Immutable flight ticket record linking a {@link Flight}, {@link Passenger}, {@link SeatClass}, and fare.
@@ -8,12 +8,10 @@ import java.util.Objects;
 public record FlightTicket(Flight flight, Passenger passenger, SeatClass seatClass, double price) {
 
     public FlightTicket {
-        Objects.requireNonNull(flight, "flight: expected non-null Flight, got: null");
-        Objects.requireNonNull(passenger, "passenger: expected non-null Passenger, got: null");
-        Objects.requireNonNull(seatClass, "seatClass: expected non-null SeatClass, got: null");
-        if (Double.isNaN(price) || Double.isInfinite(price) || price <= 0.0) {
-            throw new IllegalArgumentException("price: expected value > 0, got: " + price);
-        }
+        flight = AirlineUtils.validateFlight(flight);
+        passenger = AirlineUtils.validatePassenger(passenger);
+        seatClass = AirlineUtils.validateSeatClass(seatClass);
+        price = AirlineUtils.validatePrice(price);
     }
 
     public static FlightTicket of(Flight flight, Passenger passenger, SeatClass seatClass, double price) {

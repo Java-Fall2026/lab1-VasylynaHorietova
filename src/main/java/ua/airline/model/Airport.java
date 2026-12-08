@@ -1,78 +1,44 @@
 package ua.airline.model;
 
-import ua.common.BaseEntity;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
-import java.util.Locale;
+import java.util.Comparator;
 import java.util.Objects;
 
-public class Airport extends BaseEntity {
+/**
+ * Airport entity validated via Jakarta Bean Validation constraints.
+ */
+public record Airport(
+        @NotBlank(message = "IATA-код аеропорту не може бути порожнім")
+        @Pattern(regexp = "^[A-Z]{3}$", message = "IATA-код має складатися рівно з 3 великих латинських літер")
+        String iataCode,
 
-    private final String iataCode;
-    private final String cityName;
+        @NotBlank(message = "Назва міста не може бути порожньою")
+        @Size(min = 2, max = 80, message = "Назва міста має містити від 2 до 80 символів")
+        String cityName,
 
-    private Airport(String iataCode, String cityName) {
-        super();
-        this.iataCode = validateIataCode(iataCode);
-        this.cityName = validateCityName(cityName);
-    }
+        @Min(value = 1, message = "Рейтинг хабу не може бути меншим за 1")
+        @Max(value = 5, message = "Рейтинг хабу не може перевищувати 5")
+        int hubRating,
+
+        @NotBlank(message = "Код країни не може бути порожнім")
+        @Pattern(regexp = "^[A-Z]{2}$", message = "Код країни має складатися з 2 великих літер")
+        String countryCode
+) implements Comparable<Airport> {
 
     public static Airport of(String iataCode, String cityName) {
-        return new Airport(iataCode, cityName);
-    }
-
-    private static String validateIataCode(String code) {
-        if (code == null || code.isBlank()) {
-            throw new IllegalArgumentException(
-                    "iataCode: очікується 3 латинські літери (напр. KBP), отримано: " + formatRaw(code)
-            );
-        }
-        String normalized = code.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.matches("[A-Z]{3}")) {
-            throw new IllegalArgumentException(
-                    "iataCode: очікується 3 латинські літери (напр. KBP), отримано: " + formatRaw(code)
-            );
-        }
-        return normalized;
-    }
-
-    private static String validateCityName(String city) {
-        if (city == null || city.isBlank()) {
-            throw new IllegalArgumentException(
-                    "cityName: очікується непорожній рядок, отримано: " + formatRaw(city)
-            );
-        }
-        return city.trim();
-    }
-
-    private static String formatRaw(Object value) {
-        return value == null ? "null" : "\"" + value + "\"";
-    }
-
-    public String getIataCode() {
-        return iataCode;
-    }
-
-    public String getCityName() {
-        return cityName;
+        return new Airport(iataCode, cityName, 3, "UA");
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Airport other)) return false;
-        return Objects.equals(iataCode, other.iataCode);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(iataCode);
-    }
-
-    @Override
-    public String toString() {
-        return "Airport{" +
-                "iataCode='" + iataCode + '\'' +
-                ", cityName='" + cityName + '\'' +
-                '}';
+    public int compareTo(Airport other) {
+        Objects.requireNonNull(other, "other Airport must not be null");
+        return Comparator.comparing(Airport::iataCode, Comparator.nullsLast(String::compareTo))
+                .thenComparing(Airport::cityName, Comparator.nullsLast(String::compareTo))
+                .compare(this, other);
     }
 }

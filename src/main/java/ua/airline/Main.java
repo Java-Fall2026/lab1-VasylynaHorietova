@@ -1,74 +1,112 @@
 package ua.airline;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import ua.airline.io.AppConfig;
+import ua.airline.io.DataLoader;
+import ua.airline.io.FileStorage;
+import ua.airline.io.LoadResult;
 import ua.airline.model.Airport;
-import ua.airline.model.Flight;
-import ua.airline.model.FlightTicket;
 import ua.airline.model.Passenger;
-import ua.airline.util.AirlineUtils;
+import ua.airline.repository.AirportRepository;
+import ua.airline.repository.PassengerRepository;
+import ua.airline.web.ApiServer;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
 
+/**
+ * Application entry point for Lab 7: loads initial datasets, starts the embedded Jetty REST API,
+ * and persists repository snapshots on shutdown.
+ */
 public class Main {
 
-    public static void main(String[] args) {
-        System.out.println("=== Успішні сценарії ===");
+    private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-        Airport kbp = Airport.of("kbp", "Kyiv");
-        Airport waw = Airport.of("waw", "Warsaw");
-        System.out.println(kbp);
-        System.out.println(waw);
+    public static void main(String[] args) throws Exception {
+        AppConfig config = new AppConfig("app.properties");
+        int port = readServerPort("app.properties");
+        Path airportsInput = config.getPath("airports.file");
+        Path passengersInput = config.getPath("passengers.file");
+        Path airportsOutput = config.getPath("output.airports.file");
+        Path passengersOutput = config.getPath("output.passengers.file");
 
-        Passenger passenger = new Passenger(
-                "AB123456",
-                "Василина Горєтова",
-                LocalDate.of(2006, 4, 19)
-        );
-        System.out.println(passenger);
+        DataLoader loader = new DataLoader();
+        AirportRepository airportRepo = new AirportRepository();
+        PassengerRepository passengerRepo = new PassengerRepository();
 
-        LocalDateTime departure = LocalDateTime.of(2026, 12, 20, 9, 30);
-        LocalDateTime arrival = LocalDateTime.of(2026, 12, 20, 11, 10);
-        Flight flight = new Flight("PS-101", kbp, waw, departure, arrival, "scheduled");
-        System.out.println(flight);
-        System.out.println("Маршрут: " + AirlineUtils.route(flight));
-        System.out.println("Тривалість (хв): " + AirlineUtils.flightDurationMinutes(flight));
+        LoadResult<Airport> airportResult = loader.loadIntoRepository(
+                airportsInput, Airport.class, Airport::iataCode, airportRepo);
+        LoadResult<Passenger> passengerResult = loader.loadIntoRepository(
+                passengersInput, Passenger.class, Passenger::passportSeriesNum, passengerRepo);
 
-        flight.setStatus("boarding");
-        System.out.println("Новий статус рейсу: " + flight.getStatus());
+        System.out.printf("Аеропорти -> прочитано: %d, додано: %d, відкинуто: %d%n",
+                airportResult.readCount(), airportResult.addedCount(), airportResult.rejectedCount());
+        System.out.printf("Пасажири  -> прочитано: %d, додано: %d, відкинуто: %d%n",
+                passengerResult.readCount(), passengerResult.addedCount(), passengerResult.rejectedCount());
 
-        FlightTicket t1 = FlightTicket.of(flight, passenger, "economy", 2800.0);
-        FlightTicket t2 = FlightTicket.of(flight, passenger, "business", 6400.0);
-        System.out.println(t1);
-        System.out.println("t1.equals(t2): " + t1.equals(t2));
+        ApiServer server = new ApiServer(port, airportRepo, passengerRepo);
+        registerShutdownHook(server, airportRepo, passengerRepo, airportsOutput, passengersOutput);
 
-        System.out.println("\n=== Невдалі сценарії ===");
-
-        checkFailure("Невалідний IATA", () -> Airport.of("KB1", "Kyiv"));
-        checkFailure("Порожнє ПІБ", () -> new Passenger("AB123456", "   ", LocalDate.of(2000, 1, 1)));
-        checkFailure("Дата народження у майбутньому", () -> new Passenger(
-                "AB123456", "Тест", LocalDate.now().plusDays(1)
-        ));
-        checkFailure("Однакові аеропорти", () -> new Flight(
-                "PS-102", kbp, kbp, departure, arrival, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Приліт раніше вильоту", () -> new Flight(
-                "PS-103", kbp, waw, arrival, departure, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Невалідний статус", () -> flight.setStatus("FLYING"));
-        checkFailure("Невалідний клас квитка", () -> FlightTicket.of(
-                flight, passenger, "PREMIUM", 3000.0
-        ));
-        checkFailure("Ціна <= 0", () -> FlightTicket.of(
-                flight, passenger, FlightTicket.CLASS_ECONOMY, -10.0
-        ));
+        server.start();
+        System.out.printf("Сервер запущено: http://localhost:%d%n", server.port());
     }
 
-    private static void checkFailure(String label, Runnable task) {
-        try {
-            task.run();
-            System.out.println("[FAIL] " + label + " — виняток не виник");
-        } catch (IllegalArgumentException ex) {
-            System.out.println("[OK] " + label + " -> " + ex.getMessage());
+    private static int readServerPort(String resourceName) throws IOException {
+        Properties props = new Properties();
+        try (InputStream in = Main.class.getClassLoader().getResourceAsStream(resourceName)) {
+            if (in != null) {
+                props.load(in);
+            } else {
+                Path fallback = Path.of("src/main/resources", resourceName);
+                if (Files.exists(fallback)) {
+                    try (InputStream fileIn = Files.newInputStream(fallback)) {
+                        props.load(fileIn);
+                    }
+                }
+            }
         }
+        String rawPort = props.getProperty("server.port");
+        if (rawPort == null || rawPort.isBlank()) {
+            throw new IllegalStateException("Missing required property: server.port");
+        }
+        return Integer.parseInt(rawPort.trim());
+    }
+
+    private static void registerShutdownHook(
+            ApiServer server,
+            AirportRepository airportRepo,
+            PassengerRepository passengerRepo,
+            Path airportsOutput,
+            Path passengersOutput
+    ) {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("Зупинка сервера та збереження даних...");
+            try {
+                server.stop();
+            } catch (Exception ex) {
+                log.error("Failed to stop HTTP server cleanly during shutdown", ex);
+            }
+
+            try {
+                saveSnapshot(airportsOutput, new FileStorage<>(Airport.class), airportRepo.findAll());
+                saveSnapshot(passengersOutput, new FileStorage<>(Passenger.class), passengerRepo.findAll());
+                System.out.println("Дані репозиторіїв збережено.");
+            } catch (IOException ex) {
+                log.error("Failed to persist repository data during shutdown", ex);
+            }
+        }, "lab7-shutdown-hook"));
+    }
+
+    private static <T> void saveSnapshot(Path targetFile, FileStorage<T> storage, List<T> items) throws IOException {
+        Path parent = targetFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        storage.save(targetFile, items);
     }
 }

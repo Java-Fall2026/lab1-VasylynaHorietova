@@ -1,0 +1,66 @@
+[ {
+  "iataCode" : "AMS",
+  "cityName" : "Amsterdam",
+  "hubRating" : 5,
+  "countryCode" : "NL"
+}, {
+  "iataCode" : "OTP",
+  "cityName" : "Bucharest",
+  "hubRating" : 3,
+  "countryCode" : "RO"
+}, {
+  "iataCode" : "BUD",
+  "cityName" : "Budapest",
+  "hubRating" : 3,
+  "countryCode" : "HU"
+}, {
+  "iataCode" : "FRA",
+  "cityName" : "Frankfurt",
+  "hubRating" : 5,
+  "countryCode" : "DE"
+}, {
+  "iataCode" : "KBP",
+  "cityName" : "Kyiv",
+  "hubRating" : 5,
+  "countryCode" : "UA"
+}, {
+  "iataCode" : "MUC",
+  "cityName" : "Munich",
+  "hubRating" : 4,
+  "countryCode" : "DE"
+}, {
+  "iataCode" : "OSL",
+  "cityName" : "Oslo",
+  "hubRating" : 3,
+  "countryCode" : "UA"
+}, {
+  "iataCode" : "PRG",
+  "cityName" : "Prague",
+  "hubRating" : 3,
+  "countryCode" : "CZ"
+}, {
+  "iataCode" : "RIX",
+  "cityName" : "Riga",
+  "hubRating" : 3,
+  "countryCode" : "LV"
+}, {
+  "iataCode" : "SOF",
+  "cityName" : "Sofia",
+  "hubRating" : 2,
+  "countryCode" : "BG"
+}, {
+  "iataCode" : "VIE",
+  "cityName" : "Vienna",
+  "hubRating" : 4,
+  "countryCode" : "AT"
+}, {
+  "iataCode" : "WAW",
+  "cityName" : "Warsaw",
+  "hubRating" : 4,
+  "countryCode" : "PL"
+}, {
+  "iataCode" : "ZRH",
+  "cityName" : "Zurich",
+  "hubRating" : 5,
+  "countryCode" : "CH"
+} ]

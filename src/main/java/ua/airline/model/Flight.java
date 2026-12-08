@@ -3,32 +3,20 @@ package ua.airline.model;
 import ua.common.BaseEntity;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+/**
+ * Mutable flight entity whose operational {@link FlightStatus} can change over time.
+ */
 public class Flight extends BaseEntity {
-
-    public static final String STATUS_SCHEDULED = "SCHEDULED";
-    public static final String STATUS_BOARDING = "BOARDING";
-    public static final String STATUS_DELAYED = "DELAYED";
-    public static final String STATUS_COMPLETED = "COMPLETED";
-    public static final String STATUS_CANCELLED = "CANCELLED";
-
-    private static final List<String> ALLOWED_STATUSES = List.of(
-            STATUS_SCHEDULED,
-            STATUS_BOARDING,
-            STATUS_DELAYED,
-            STATUS_COMPLETED,
-            STATUS_CANCELLED
-    );
 
     private final String flightNumber;
     private final Airport departureAirport;
     private final Airport arrivalAirport;
     private final LocalDateTime departureTime;
     private final LocalDateTime arrivalTime;
-    private String status;
+    private FlightStatus status;
 
     public Flight(
             String flightNumber,
@@ -36,7 +24,7 @@ public class Flight extends BaseEntity {
             Airport arrivalAirport,
             LocalDateTime departureTime,
             LocalDateTime arrivalTime,
-            String status
+            FlightStatus status
     ) {
         super();
         this.flightNumber = validateFlightNumber(flightNumber);
@@ -50,7 +38,8 @@ public class Flight extends BaseEntity {
     private static String validateFlightNumber(String flightNumber) {
         if (flightNumber == null || flightNumber.isBlank()) {
             throw new IllegalArgumentException(
-                    "flightNumber: очікується непорожній рядок (напр. PS-101), отримано: " + formatRaw(flightNumber)
+                    "flightNumber: expected non-blank String (e.g. PS-101), got: "
+                            + (flightNumber == null ? "null" : "\"" + flightNumber + "\"")
             );
         }
         return flightNumber.trim().toUpperCase(Locale.ROOT);
@@ -58,23 +47,19 @@ public class Flight extends BaseEntity {
 
     private static Airport validateDepartureAirport(Airport airport) {
         if (airport == null) {
-            throw new IllegalArgumentException(
-                    "departureAirport: очікується Airport (не null), отримано: null"
-            );
+            throw new IllegalArgumentException("departureAirport: expected non-null Airport, got: null");
         }
         return airport;
     }
 
     private static Airport validateArrivalAirport(Airport arrival, Airport departure) {
         if (arrival == null) {
-            throw new IllegalArgumentException(
-                    "arrivalAirport: очікується Airport (не null), отримано: null"
-            );
+            throw new IllegalArgumentException("arrivalAirport: expected non-null Airport, got: null");
         }
         if (departure != null && arrival.equals(departure)) {
             throw new IllegalArgumentException(
-                    "arrivalAirport: очікується аеропорт відмінний від " + departure.getIataCode() +
-                            ", отримано: " + arrival.getIataCode()
+                    "arrivalAirport: expected airport different from " + departure.iataCode()
+                            + ", got: " + arrival.iataCode()
             );
         }
         return arrival;
@@ -82,45 +67,29 @@ public class Flight extends BaseEntity {
 
     private static LocalDateTime validateDepartureTime(LocalDateTime departureTime) {
         if (departureTime == null) {
-            throw new IllegalArgumentException(
-                    "departureTime: очікується LocalDateTime (не null), отримано: null"
-            );
+            throw new IllegalArgumentException("departureTime: expected non-null LocalDateTime, got: null");
         }
         return departureTime;
     }
 
     private static LocalDateTime validateArrivalTime(LocalDateTime arrivalTime, LocalDateTime departureTime) {
         if (arrivalTime == null) {
-            throw new IllegalArgumentException(
-                    "arrivalTime: очікується LocalDateTime (не null), отримано: null"
-            );
+            throw new IllegalArgumentException("arrivalTime: expected non-null LocalDateTime, got: null");
         }
         if (departureTime != null && !arrivalTime.isAfter(departureTime)) {
             throw new IllegalArgumentException(
-                    "arrivalTime: очікується момент строго пізніший за " + departureTime +
-                            ", отримано: " + arrivalTime
+                    "arrivalTime: expected timestamp strictly after " + departureTime
+                            + ", got: " + arrivalTime
             );
         }
         return arrivalTime;
     }
 
-    private static String validateStatus(String status) {
-        if (status == null || status.isBlank()) {
-            throw new IllegalArgumentException(
-                    "status: очікується одне зі значень " + ALLOWED_STATUSES + ", отримано: " + formatRaw(status)
-            );
+    private static FlightStatus validateStatus(FlightStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("status: expected non-null FlightStatus, got: null");
         }
-        String normalized = status.trim().toUpperCase(Locale.ROOT);
-        if (!ALLOWED_STATUSES.contains(normalized)) {
-            throw new IllegalArgumentException(
-                    "status: очікується одне зі значень " + ALLOWED_STATUSES + ", отримано: " + formatRaw(status)
-            );
-        }
-        return normalized;
-    }
-
-    private static String formatRaw(Object value) {
-        return value == null ? "null" : "\"" + value + "\"";
+        return status;
     }
 
     public String getFlightNumber() {
@@ -143,11 +112,11 @@ public class Flight extends BaseEntity {
         return arrivalTime;
     }
 
-    public String getStatus() {
+    public FlightStatus getStatus() {
         return status;
     }
 
-    public final void setStatus(String status) {
+    public final void setStatus(FlightStatus status) {
         this.status = validateStatus(status);
     }
 
@@ -167,11 +136,11 @@ public class Flight extends BaseEntity {
     public String toString() {
         return "Flight{" +
                 "flightNumber='" + flightNumber + '\'' +
-                ", departureAirport=" + departureAirport.getIataCode() +
-                ", arrivalAirport=" + arrivalAirport.getIataCode() +
+                ", departureAirport=" + departureAirport.iataCode() +
+                ", arrivalAirport=" + arrivalAirport.iataCode() +
                 ", departureTime=" + departureTime +
                 ", arrivalTime=" + arrivalTime +
-                ", status='" + status + '\'' +
+                ", status=" + status +
                 '}';
     }
 }

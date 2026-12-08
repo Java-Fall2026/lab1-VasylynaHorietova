@@ -1,74 +1,74 @@
 package ua.airline;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import ua.airline.io.AppConfig;
+import ua.airline.io.DataLoader;
+import ua.airline.io.FileStorage;
+import ua.airline.io.LoadResult;
 import ua.airline.model.Airport;
-import ua.airline.model.Flight;
-import ua.airline.model.FlightTicket;
 import ua.airline.model.Passenger;
-import ua.airline.util.AirlineUtils;
+import ua.airline.repository.AirportRepository;
+import ua.airline.repository.PassengerRepository;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
 
 public class Main {
 
-    public static void main(String[] args) {
-        System.out.println("=== Успішні сценарії ===");
+    private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-        Airport kbp = Airport.of("kbp", "Kyiv");
-        Airport waw = Airport.of("waw", "Warsaw");
-        System.out.println(kbp);
-        System.out.println(waw);
+    public static void main(String[] args) throws IOException {
+        System.out.println("=== 1. Читання конфігурації ===");
+        AppConfig config = new AppConfig("app.properties");
+        Path airportsPath = config.getPath("airports.file");
+        Path passengersPath = config.getPath("passengers.file");
+        Path brokenPath = config.getPath("broken.file");
+        Path exportedAirportsPath = config.getPath("exported.airports.file");
+        System.out.println("Шляхи завантажено з app.properties.");
 
-        Passenger passenger = new Passenger(
-                "AB123456",
-                "Василина Горєтова",
-                LocalDate.of(2006, 4, 19)
-        );
-        System.out.println(passenger);
+        System.out.println("\n=== 2. Завантаження файлів аеропортів і пасажирів ===");
+        DataLoader loader = new DataLoader();
+        AirportRepository airportRepo = new AirportRepository();
+        PassengerRepository passengerRepo = new PassengerRepository();
 
-        LocalDateTime departure = LocalDateTime.of(2026, 12, 20, 9, 30);
-        LocalDateTime arrival = LocalDateTime.of(2026, 12, 20, 11, 10);
-        Flight flight = new Flight("PS-101", kbp, waw, departure, arrival, "scheduled");
-        System.out.println(flight);
-        System.out.println("Маршрут: " + AirlineUtils.route(flight));
-        System.out.println("Тривалість (хв): " + AirlineUtils.flightDurationMinutes(flight));
+        LoadResult<Airport> airportResult =
+                loader.loadIntoRepository(airportsPath, Airport.class, Airport::iataCode, airportRepo);
+        LoadResult<Passenger> passengerResult =
+                loader.loadIntoRepository(passengersPath, Passenger.class, Passenger::passportSeriesNum, passengerRepo);
 
-        flight.setStatus("boarding");
-        System.out.println("Новий статус рейсу: " + flight.getStatus());
+        System.out.printf("Аеропорти -> прочитано: %d, додано: %d, відкинуто: %d%n",
+                airportResult.readCount(), airportResult.addedCount(), airportResult.rejectedCount());
+        System.out.printf("Пасажири  -> прочитано: %d, додано: %d, відкинуто: %d%n",
+                passengerResult.readCount(), passengerResult.addedCount(), passengerResult.rejectedCount());
 
-        FlightTicket t1 = FlightTicket.of(flight, passenger, "economy", 2800.0);
-        FlightTicket t2 = FlightTicket.of(flight, passenger, "business", 6400.0);
-        System.out.println(t1);
-        System.out.println("t1.equals(t2): " + t1.equals(t2));
+        System.out.println("\n=== 3. Відкинуті записи ===");
+        airportResult.rejected().forEach(r -> System.out.printf(
+                "Аеропорти [запис #%d, поле '%s']: %s%n", r.recordIndex(), r.field(), r.reason()));
+        passengerResult.rejected().forEach(r -> System.out.printf(
+                "Пасажири  [запис #%d, поле '%s']: %s%n", r.recordIndex(), r.field(), r.reason()));
 
-        System.out.println("\n=== Невдалі сценарії ===");
+        System.out.println("\n=== 4. Спроба завантажити broken.json ===");
+        AirportRepository dummyRepo = new AirportRepository();
+        LoadResult<Airport> brokenResult =
+                loader.loadIntoRepository(brokenPath, Airport.class, Airport::iataCode, dummyRepo);
+        System.out.printf("broken.json -> прочитано: %d, додано: %d, відкинуто: %d%n",
+                brokenResult.readCount(), brokenResult.addedCount(), brokenResult.rejectedCount());
 
-        checkFailure("Невалідний IATA", () -> Airport.of("KB1", "Kyiv"));
-        checkFailure("Порожнє ПІБ", () -> new Passenger("AB123456", "   ", LocalDate.of(2000, 1, 1)));
-        checkFailure("Дата народження у майбутньому", () -> new Passenger(
-                "AB123456", "Тест", LocalDate.now().plusDays(1)
-        ));
-        checkFailure("Однакові аеропорти", () -> new Flight(
-                "PS-102", kbp, kbp, departure, arrival, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Приліт раніше вильоту", () -> new Flight(
-                "PS-103", kbp, waw, arrival, departure, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Невалідний статус", () -> flight.setStatus("FLYING"));
-        checkFailure("Невалідний клас квитка", () -> FlightTicket.of(
-                flight, passenger, "PREMIUM", 3000.0
-        ));
-        checkFailure("Ціна <= 0", () -> FlightTicket.of(
-                flight, passenger, FlightTicket.CLASS_ECONOMY, -10.0
-        ));
-    }
+        System.out.println("\n=== 5. Зміна вмісту репозиторію та збереження у новий файл ===");
+        airportRepo.add(Airport.of("OSL", "Oslo"));
+        FileStorage<Airport> airportStorage = new FileStorage<>(Airport.class);
+        List<Airport> snapshotBeforeSave = airportRepo.findAllSortedByCityName();
+        airportStorage.save(exportedAirportsPath, snapshotBeforeSave);
+        System.out.println("Збережено аеропортів у файл: " + snapshotBeforeSave.size());
 
-    private static void checkFailure(String label, Runnable task) {
-        try {
-            task.run();
-            System.out.println("[FAIL] " + label + " — виняток не виник");
-        } catch (IllegalArgumentException ex) {
-            System.out.println("[OK] " + label + " -> " + ex.getMessage());
-        }
+        System.out.println("\n=== 6. Повторне завантаження збереженого файлу ===");
+        List<Airport> reloaded = airportStorage.load(exportedAirportsPath);
+        System.out.println("Вміст після повторного завантаження збігається: " + snapshotBeforeSave.equals(reloaded));
+
+        System.out.println("\n=== 7. Підсумкове логування ===");
+        log.info("Lab 6 finished: airportsInRepo={}, passengersInRepo={}",
+                airportRepo.size(), passengerRepo.size());
     }
 }

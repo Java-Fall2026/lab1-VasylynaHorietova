@@ -128,4 +128,4 @@ public record Room(int roomNumber, RoomType type, double pricePerNight) {
 | Захист | 1 |
 | **Разом** | **9** |
 
-Робота без частини про AI не приймається.
+

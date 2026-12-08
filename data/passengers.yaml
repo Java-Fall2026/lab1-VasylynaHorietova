@@ -1,0 +1,80 @@
+- passportSeriesNum: "AB100001"
+  fullName: "Vasylyna Horietova"
+  birthDate: "2006-04-19"
+  email: "vasylyna@example.com"
+  loyaltyPoints: 1200
+- passportSeriesNum: "AB100002"
+  fullName: "Andrii Koval"
+  birthDate: "1998-07-12"
+  email: "andrii.koval@example.com"
+  loyaltyPoints: 850
+- passportSeriesNum: "CD200003"
+  fullName: "Olena Bondar"
+  birthDate: "2001-02-25"
+  email: "olena.bondar@example.com"
+  loyaltyPoints: 400
+- passportSeriesNum: "CD200004"
+  fullName: "Maksym Tkach"
+  birthDate: "1995-11-03"
+  email: "maksym.tkach@example.com"
+  loyaltyPoints: 2300
+- passportSeriesNum: "EF300005"
+  fullName: "Iryna Melnyk"
+  birthDate: "2000-01-15"
+  email: "iryna.melnyk@example.com"
+  loyaltyPoints: 610
+- passportSeriesNum: "EF300006"
+  fullName: "Tarasa Shevchenko"
+  birthDate: "1992-03-09"
+  email: "taras.sh@example.com"
+  loyaltyPoints: 1500
+- passportSeriesNum: "GH400007"
+  fullName: "Sofia Kravets"
+  birthDate: "2003-08-21"
+  email: "sofia.kravets@example.com"
+  loyaltyPoints: 300
+- passportSeriesNum: "GH400008"
+  fullName: "Dmytro Marchenko"
+  birthDate: "1989-12-10"
+  email: "dmytro.m@example.com"
+  loyaltyPoints: 940
+- passportSeriesNum: "JK500009"
+  fullName: "Kateryna Lysenko"
+  birthDate: "1999-06-30"
+  email: "kateryna.l@example.com"
+  loyaltyPoints: 520
+- passportSeriesNum: "JK500010"
+  fullName: "Bohdan Pavlenko"
+  birthDate: "1996-09-18"
+  email: "bohdan.p@example.com"
+  loyaltyPoints: 770
+- passportSeriesNum: "LM600011"
+  fullName: "Nazar Sydorenko"
+  birthDate: "2004-05-14"
+  email: "nazar.s@example.com"
+  loyaltyPoints: 180
+- passportSeriesNum: "LM600012"
+  fullName: "Daria Polishchuk"
+  birthDate: "1997-10-27"
+  email: "daria.p@example.com"
+  loyaltyPoints: 1110
+- passportSeriesNum: "bad_pass"
+  fullName: "Yulia Moroz"
+  birthDate: "2001-04-02"
+  email: "yulia@example.com"
+  loyaltyPoints: 250
+- passportSeriesNum: "NP700014"
+  fullName: "Roman Savchenko"
+  birthDate: "2099-01-01"
+  email: "roman@example.com"
+  loyaltyPoints: 100
+- passportSeriesNum: "NP700015"
+  fullName: "Alina Rudenko"
+  birthDate: "2000-05-05"
+  email: "not-an-email"
+  loyaltyPoints: -50
+- passportSeriesNum: "AB100001"
+  fullName: "Vasylyna Horietova"
+  birthDate: "2006-04-19"
+  email: "vasylyna@example.com"
+  loyaltyPoints: 1200

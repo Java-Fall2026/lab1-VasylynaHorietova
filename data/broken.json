@@ -1,0 +1,4 @@
+[
+  { "iataCode": "KBP", "cityName": "Kyiv", "hubRating": 5, "countryCode": "UA" },
+  { "iataCode": "WAW", "cityName": "Warsaw", "hubRating": 4, "countryCode": "PL" }
+]

@@ -9,8 +9,29 @@ java {
     }
 }
 
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.slf4j:slf4j-api:2.0.17'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.5.18'
+
+    def jacksonVersion = '2.18.2'
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${jacksonVersion}"
+
+    implementation 'org.hibernate.validator:hibernate-validator:8.0.2.Final'
+    implementation 'org.glassfish.expressly:expressly:5.0.0'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
 application {
-    mainClass = 'ua.airline.Main' // <-- your main class, e.g. 'ua.hotel.Main'
+    mainClass = 'ua.airline.Main'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -18,5 +39,17 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.withType(JavaExec).configureEach {
+    defaultCharacterEncoding = 'UTF-8'
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.register('runBenchmark', JavaExec) {
+    group = 'application'
+    description = 'Runs SearchBenchmark comparing Map and List lookup'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ua.airline.repository.SearchBenchmark'
     defaultCharacterEncoding = 'UTF-8'
 }

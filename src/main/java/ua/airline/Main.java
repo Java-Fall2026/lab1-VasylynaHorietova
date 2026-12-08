@@ -1,74 +1,89 @@
 package ua.airline;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import ua.airline.io.AirportLoader;
 import ua.airline.model.Airport;
 import ua.airline.model.Flight;
-import ua.airline.model.FlightTicket;
+import ua.airline.model.FlightStatus;
 import ua.airline.model.Passenger;
-import ua.airline.util.AirlineUtils;
+import ua.airline.repository.DuplicateIdentityException;
+import ua.airline.repository.GenericRepository;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 public class Main {
 
+    private static final Logger log = LoggerFactory.getLogger(Main.class);
+
     public static void main(String[] args) {
-        System.out.println("=== Успішні сценарії ===");
-
-        Airport kbp = Airport.of("kbp", "Kyiv");
-        Airport waw = Airport.of("waw", "Warsaw");
-        System.out.println(kbp);
-        System.out.println(waw);
-
-        Passenger passenger = new Passenger(
-                "AB123456",
-                "Василина Горєтова",
-                LocalDate.of(2006, 4, 19)
+        System.out.println("=== 1. Три репозиторії різних типів та пошук за identity ===");
+        GenericRepository<Airport> airportRepo = new GenericRepository<>(Airport.class, Airport::iataCode);
+        GenericRepository<Passenger> passengerRepo = new GenericRepository<>(
+                Passenger.class, Passenger::passportSeriesNum
         );
-        System.out.println(passenger);
+        GenericRepository<Flight> flightRepo = new GenericRepository<>(Flight.class, Flight::getFlightNumber);
 
-        LocalDateTime departure = LocalDateTime.of(2026, 12, 20, 9, 30);
-        LocalDateTime arrival = LocalDateTime.of(2026, 12, 20, 11, 10);
-        Flight flight = new Flight("PS-101", kbp, waw, departure, arrival, "scheduled");
-        System.out.println(flight);
-        System.out.println("Маршрут: " + AirlineUtils.route(flight));
-        System.out.println("Тривалість (хв): " + AirlineUtils.flightDurationMinutes(flight));
+        Airport kbp = Airport.of("KBP", "Kyiv");
+        Airport waw = Airport.of("WAW", "Warsaw");
+        airportRepo.add(kbp);
+        airportRepo.add(waw);
 
-        flight.setStatus("boarding");
-        System.out.println("Новий статус рейсу: " + flight.getStatus());
+        passengerRepo.add(new Passenger("AB123456", "Vasylyna Horietova", LocalDate.of(2006, 4, 19)));
 
-        FlightTicket t1 = FlightTicket.of(flight, passenger, "economy", 2800.0);
-        FlightTicket t2 = FlightTicket.of(flight, passenger, "business", 6400.0);
-        System.out.println(t1);
-        System.out.println("t1.equals(t2): " + t1.equals(t2));
+        Flight flight = new Flight(
+                "PS-101",
+                kbp,
+                waw,
+                LocalDateTime.of(2026, 12, 20, 10, 0),
+                LocalDateTime.of(2026, 12, 20, 11, 40),
+                FlightStatus.SCHEDULED
+        );
+        flightRepo.add(flight);
 
-        System.out.println("\n=== Невдалі сценарії ===");
+        Optional<Airport> foundAirport = airportRepo.findByIdentity("KBP");
+        Optional<Airport> missingAirport = airportRepo.findByIdentity("JFK");
+        System.out.println("Пошук KBP: " + (foundAirport.isPresent() ? foundAirport.get().cityName() : "не знайдено"));
+        System.out.println("Пошук JFK: " + (missingAirport.isPresent() ? missingAirport.get().cityName() : "не знайдено"));
 
-        checkFailure("Невалідний IATA", () -> Airport.of("KB1", "Kyiv"));
-        checkFailure("Порожнє ПІБ", () -> new Passenger("AB123456", "   ", LocalDate.of(2000, 1, 1)));
-        checkFailure("Дата народження у майбутньому", () -> new Passenger(
-                "AB123456", "Тест", LocalDate.now().plusDays(1)
-        ));
-        checkFailure("Однакові аеропорти", () -> new Flight(
-                "PS-102", kbp, kbp, departure, arrival, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Приліт раніше вильоту", () -> new Flight(
-                "PS-103", kbp, waw, arrival, departure, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Невалідний статус", () -> flight.setStatus("FLYING"));
-        checkFailure("Невалідний клас квитка", () -> FlightTicket.of(
-                flight, passenger, "PREMIUM", 3000.0
-        ));
-        checkFailure("Ціна <= 0", () -> FlightTicket.of(
-                flight, passenger, FlightTicket.CLASS_ECONOMY, -10.0
-        ));
-    }
+        System.out.println("\n=== 2. Наповнення репозиторію з CSV-файлу ===");
+        GenericRepository<Airport> csvAirportRepo = new GenericRepository<>(Airport.class, Airport::iataCode);
+        List<Airport> loadedFromCsv = new AirportLoader().loadAirports(Path.of("data", "airports.csv"));
+        for (Airport item : loadedFromCsv) {
+            try {
+                csvAirportRepo.add(item);
+            } catch (DuplicateIdentityException ex) {
+                System.out.println("Пропущено дублікат із CSV: " + ex.getMessage());
+            }
+        }
+        System.out.println("Усього в csvAirportRepo після завантаження: " + csvAirportRepo.size());
 
-    private static void checkFailure(String label, Runnable task) {
+        System.out.println("\n=== 3. Додавання дубліката через add та addIfAbsent ===");
         try {
-            task.run();
-            System.out.println("[FAIL] " + label + " — виняток не виник");
+            airportRepo.add(Airport.of("KBP", "Kyiv Duplicate"));
+        } catch (DuplicateIdentityException ex) {
+            System.out.println("add() кинув виняток: " + ex.getMessage());
+        }
+        boolean addedByAbsent = airportRepo.addIfAbsent(Airport.of("KBP", "Kyiv Duplicate"));
+        System.out.println("addIfAbsent() для наявного KBP повернув: " + addedByAbsent + ", розмір: " + airportRepo.size());
+
+        System.out.println("\n=== 4. Видалення наявного та відсутнього елемента ===");
+        boolean removedExisting = airportRepo.removeByIdentity("WAW");
+        boolean removedMissing = airportRepo.removeByIdentity("NON_EXISTENT");
+        System.out.println("Видалення WAW: " + removedExisting + ", видалення NON_EXISTENT: " + removedMissing);
+        System.out.println("Залишилось аеропортів у airportRepo: " + airportRepo.size());
+
+        System.out.println("\n=== 5. Логування всіх трьох рівнів (INFO, WARN, ERROR) ===");
+        log.info("INFO log: repository demo completed with {} airports", airportRepo.size());
+        log.warn("WARN log: sample warning during Lab 4 demonstration");
+        try {
+            airportRepo.add(null);
         } catch (IllegalArgumentException ex) {
-            System.out.println("[OK] " + label + " -> " + ex.getMessage());
+            log.error("ERROR log: invalid argument caught in Main: {}", ex.getMessage());
         }
     }
 }

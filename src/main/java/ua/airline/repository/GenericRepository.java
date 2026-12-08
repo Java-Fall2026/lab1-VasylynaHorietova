@@ -4,11 +4,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Generic in-memory repository keyed by string identity.
@@ -82,8 +84,50 @@ public class GenericRepository<T> {
         return List.copyOf(storage.values());
     }
 
+    /**
+     * Returns a sequential stream over the elements currently stored in this repository.
+     * Unlike {@link #findAll()}, this does not allocate a defensive list copy upfront and
+     * can only be consumed once.
+     *
+     * @return stream of entities in insertion order
+     */
+    public Stream<T> stream() {
+        return storage.values().stream();
+    }
+
+    public List<T> findAllSorted(Comparator<T> comparator) {
+        Objects.requireNonNull(comparator, "comparator must not be null");
+        List<T> sorted = storage.values().stream()
+                .sorted(comparator)
+                .toList();
+        log.info("Sorted {} items by custom comparator, returned {} elements", type.getSimpleName(), sorted.size());
+        return sorted;
+    }
+
+    public List<T> findAllSortedByIdentity(SortOrder order) {
+        Objects.requireNonNull(order, "order must not be null");
+        Comparator<String> keyComparator = order == SortOrder.DESC
+                ? Comparator.reverseOrder()
+                : Comparator.naturalOrder();
+        List<T> sorted = storage.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(keyComparator))
+                .map(Map.Entry::getValue)
+                .toList();
+        log.info("Sorted {} items by identity in {} order, returned {} elements",
+                type.getSimpleName(), order, sorted.size());
+        return sorted;
+    }
+
     public int size() {
         return storage.size();
+    }
+
+    protected Class<T> getEntityType() {
+        return type;
+    }
+
+    protected IdentityExtractor<T> getIdentityExtractor() {
+        return extractor;
     }
 
     private String requireValidIdentity(T item) {

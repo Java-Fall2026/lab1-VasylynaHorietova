@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Generic in-memory repository keyed by string identity.
+ * Thread-safe generic in-memory repository keyed by normalized string identity.
  *
  * @param <T> domain entity type
  */
@@ -30,23 +30,32 @@ public class GenericRepository<T> {
         this.extractor = Objects.requireNonNull(extractor, "extractor must not be null");
     }
 
+    public String identityOf(T item) {
+        Objects.requireNonNull(item, "item must not be null");
+        return extractor.identityOf(item);
+    }
+
     public void add(T item) {
         String identity = requireValidIdentity(item);
-        if (storage.containsKey(identity)) {
-            log.warn("Rejected duplicate identity '{}' for {}", identity, type.getSimpleName());
-            throw new DuplicateIdentityException(identity, type.getSimpleName());
+        synchronized (storage) {
+            if (storage.containsKey(identity)) {
+                log.warn("Rejected duplicate identity '{}' for {}", identity, type.getSimpleName());
+                throw new DuplicateIdentityException(identity, type.getSimpleName());
+            }
+            storage.put(identity, item);
         }
-        storage.put(identity, item);
         log.info("Added {} with identity '{}'", type.getSimpleName(), identity);
     }
 
     public boolean addIfAbsent(T item) {
         String identity = requireValidIdentity(item);
-        if (storage.containsKey(identity)) {
-            log.warn("Skipped existing identity '{}' for {}", identity, type.getSimpleName());
-            return false;
+        synchronized (storage) {
+            if (storage.containsKey(identity)) {
+                log.warn("Skipped existing identity '{}' for {}", identity, type.getSimpleName());
+                return false;
+            }
+            storage.put(identity, item);
         }
-        storage.put(identity, item);
         log.info("Added {} with identity '{}' via addIfAbsent", type.getSimpleName(), identity);
         return true;
     }
@@ -58,13 +67,29 @@ public class GenericRepository<T> {
         }
     }
 
+    public boolean replace(T item) {
+        String identity = requireValidIdentity(item);
+        synchronized (storage) {
+            if (!storage.containsKey(identity)) {
+                log.warn("Could not replace {}: identity '{}' not found", type.getSimpleName(), identity);
+                return false;
+            }
+            storage.put(identity, item);
+        }
+        log.info("Replaced {} with identity '{}'", type.getSimpleName(), identity);
+        return true;
+    }
+
     public boolean removeByIdentity(String identity) {
         if (identity == null || identity.isBlank()) {
             log.warn("Attempted to remove {} with blank or null identity", type.getSimpleName());
             return false;
         }
         String normalizedKey = identity.trim();
-        T removed = storage.remove(normalizedKey);
+        T removed;
+        synchronized (storage) {
+            removed = storage.remove(normalizedKey);
+        }
         if (removed == null) {
             log.warn("Could not remove {}: identity '{}' not found", type.getSimpleName(), normalizedKey);
             return false;
@@ -77,27 +102,34 @@ public class GenericRepository<T> {
         if (identity == null || identity.isBlank()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(storage.get(identity.trim()));
+        synchronized (storage) {
+            return Optional.ofNullable(storage.get(identity.trim()));
+        }
     }
 
     public List<T> findAll() {
-        return List.copyOf(storage.values());
+        synchronized (storage) {
+            return List.copyOf(storage.values());
+        }
     }
 
     /**
-     * Returns a sequential stream over the elements currently stored in this repository.
-     * Unlike {@link #findAll()}, this does not allocate a defensive list copy upfront and
-     * can only be consumed once.
+     * Returns a sequential snapshot stream over the elements currently stored in this repository.
+     * Unlike {@link #findAll()}, this can only be consumed once.
      *
      * @return stream of entities in insertion order
      */
     public Stream<T> stream() {
-        return storage.values().stream();
+        return findAll().stream();
     }
 
     public List<T> findAllSorted(Comparator<T> comparator) {
         Objects.requireNonNull(comparator, "comparator must not be null");
-        List<T> sorted = storage.values().stream()
+        List<T> snapshot;
+        synchronized (storage) {
+            snapshot = List.copyOf(storage.values());
+        }
+        List<T> sorted = snapshot.stream()
                 .sorted(comparator)
                 .toList();
         log.info("Sorted {} items by custom comparator, returned {} elements", type.getSimpleName(), sorted.size());
@@ -109,9 +141,14 @@ public class GenericRepository<T> {
         Comparator<String> keyComparator = order == SortOrder.DESC
                 ? Comparator.reverseOrder()
                 : Comparator.naturalOrder();
-        List<T> sorted = storage.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey(keyComparator))
-                .map(Map.Entry::getValue)
+        List<String> keys;
+        synchronized (storage) {
+            keys = List.copyOf(storage.keySet());
+        }
+        List<T> sorted = keys.stream()
+                .sorted(keyComparator)
+                .map(this::findByIdentity)
+                .flatMap(Optional::stream)
                 .toList();
         log.info("Sorted {} items by identity in {} order, returned {} elements",
                 type.getSimpleName(), order, sorted.size());
@@ -119,7 +156,9 @@ public class GenericRepository<T> {
     }
 
     public int size() {
-        return storage.size();
+        synchronized (storage) {
+            return storage.size();
+        }
     }
 
     protected Class<T> getEntityType() {

@@ -1,0 +1,176 @@
+@baseUrl = http://localhost:8080
+
+### ==========================================
+### 1. AIRPORTS — GET COLLECTION, FILTERS, SORT, PAGINATION, STATS
+### ==========================================
+
+### Get all airports (200 OK)
+GET {{baseUrl}}/api/airports
+Accept: application/json
+
+### Get airports with filter, sort, order, and pagination (200 OK)
+GET {{baseUrl}}/api/airports?city=Kyiv&minRating=50&maxRating=100&sort=hubRating&order=DESC&limit=5&offset=0
+Accept: application/json
+
+### Get airports statistics / aggregation (200 OK)
+GET {{baseUrl}}/api/airports/stats
+Accept: application/json
+
+### Get single airport by ID (200 OK)
+GET {{baseUrl}}/api/airports/KBP
+Accept: application/json
+
+### ==========================================
+### 2. AIRPORTS — POST, PUT, DELETE
+### ==========================================
+
+### Create valid airport (201 Created + Location header)
+POST {{baseUrl}}/api/airports
+Content-Type: application/json; charset=UTF-8
+
+{
+  "iataCode": "FRA",
+  "cityName": "Франкфурт",
+  "countryCode": "DE",
+  "hubRating": 92
+}
+
+### Update existing airport (200 OK)
+PUT {{baseUrl}}/api/airports/FRA
+Content-Type: application/json; charset=UTF-8
+
+{
+  "iataCode": "FRA",
+  "cityName": "Франкфурт-на-Майні",
+  "countryCode": "DE",
+  "hubRating": 94
+}
+
+### Delete existing airport (204 No Content)
+DELETE {{baseUrl}}/api/airports/FRA
+
+### ==========================================
+### 3. PASSENGERS — GET, POST, PUT, DELETE, STATS
+### ==========================================
+
+### Get all passengers (200 OK)
+GET {{baseUrl}}/api/passengers
+Accept: application/json
+
+### Get passengers with filter, sort, order, and pagination (200 OK)
+GET {{baseUrl}}/api/passengers?name=Koval&bornFrom=1990-01-01&bornTo=2005-12-31&sort=fullName&order=ASC&limit=10&offset=0
+Accept: application/json
+
+### Get passengers statistics / grouping (200 OK)
+GET {{baseUrl}}/api/passengers/stats
+Accept: application/json
+
+### Get single passenger by ID (200 OK)
+GET {{baseUrl}}/api/passengers/AA100100
+Accept: application/json
+
+### Create valid passenger with Cyrillic text (201 Created)
+POST {{baseUrl}}/api/passengers
+Content-Type: application/json; charset=UTF-8
+
+{
+  "passportSeriesNum": "CC300300",
+  "fullName": "Марія Коваленко",
+  "birthDate": "1996-07-19",
+  "loyaltyPoints": 150
+}
+
+### Update existing passenger (200 OK)
+PUT {{baseUrl}}/api/passengers/CC300300
+Content-Type: application/json; charset=UTF-8
+
+{
+  "passportSeriesNum": "CC300300",
+  "fullName": "Марія Коваленко-Шевчук",
+  "birthDate": "1996-07-19",
+  "loyaltyPoints": 220
+}
+
+### Delete existing passenger (204 No Content)
+DELETE {{baseUrl}}/api/passengers/CC300300
+
+### ==========================================
+### 4. ERROR SCENARIOS — 400, 404, 405, 409, 415
+### ==========================================
+
+### 400 Bad Request — invalid query parameter (limit=-5)
+GET {{baseUrl}}/api/airports?limit=-5
+
+### 400 Bad Request — invalid sort field
+GET {{baseUrl}}/api/airports?sort=nonExistentField
+
+### 400 Bad Request — invalid order value
+GET {{baseUrl}}/api/airports?order=SIDEWAYS
+
+### 400 Bad Request — malformed JSON syntax
+POST {{baseUrl}}/api/airports
+Content-Type: application/json
+
+{ "iataCode": "WAW", "cityName": "Warsaw"
+
+### 400 Bad Request — validation violations on POST
+POST {{baseUrl}}/api/passengers
+Content-Type: application/json; charset=UTF-8
+
+{
+  "passportSeriesNum": "x",
+  "fullName": "",
+  "birthDate": "2018-01-01",
+  "loyaltyPoints": 999
+}
+
+### 400 Bad Request — PUT path id does not match body identity
+PUT {{baseUrl}}/api/airports/KBP
+Content-Type: application/json; charset=UTF-8
+
+{
+  "iataCode": "WAW",
+  "cityName": "Warsaw",
+  "countryCode": "PL",
+  "hubRating": 70
+}
+
+### 404 Not Found — missing entity by id
+GET {{baseUrl}}/api/airports/DOES_NOT_EXIST
+
+### 404 Not Found — unknown route
+GET {{baseUrl}}/api/unknown
+
+### 404 Not Found — extra sub-path segment
+GET {{baseUrl}}/api/airports/KBP/extra
+
+### 405 Method Not Allowed — DELETE on collection path
+DELETE {{baseUrl}}/api/airports
+
+### 405 Method Not Allowed — POST on item path
+POST {{baseUrl}}/api/airports/KBP
+Content-Type: application/json
+
+{
+  "iataCode": "KBP",
+  "cityName": "Kyiv",
+  "countryCode": "UA",
+  "hubRating": 85
+}
+
+### 409 Conflict — duplicate identity on POST
+POST {{baseUrl}}/api/airports
+Content-Type: application/json; charset=UTF-8
+
+{
+  "iataCode": "KBP",
+  "cityName": "Kyiv",
+  "countryCode": "UA",
+  "hubRating": 85
+}
+
+### 415 Unsupported Media Type — non-JSON Content-Type
+POST {{baseUrl}}/api/airports
+Content-Type: text/plain; charset=UTF-8
+
+KBP,Kyiv,UA,85

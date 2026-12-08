@@ -10,65 +10,103 @@ import ua.airline.model.Airport;
 import ua.airline.model.Passenger;
 import ua.airline.repository.AirportRepository;
 import ua.airline.repository.PassengerRepository;
+import ua.airline.web.ApiServer;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
 
+/**
+ * Application entry point for Lab 7: loads initial datasets, starts the embedded Jetty REST API,
+ * and persists repository snapshots on shutdown.
+ */
 public class Main {
 
     private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-    public static void main(String[] args) throws IOException {
-        System.out.println("=== 1. Читання конфігурації ===");
+    public static void main(String[] args) throws Exception {
         AppConfig config = new AppConfig("app.properties");
-        Path airportsPath = config.getPath("airports.file");
-        Path passengersPath = config.getPath("passengers.file");
-        Path brokenPath = config.getPath("broken.file");
-        Path exportedAirportsPath = config.getPath("exported.airports.file");
-        System.out.println("Шляхи завантажено з app.properties.");
+        int port = readServerPort("app.properties");
+        Path airportsInput = config.getPath("airports.file");
+        Path passengersInput = config.getPath("passengers.file");
+        Path airportsOutput = config.getPath("output.airports.file");
+        Path passengersOutput = config.getPath("output.passengers.file");
 
-        System.out.println("\n=== 2. Завантаження файлів аеропортів і пасажирів ===");
         DataLoader loader = new DataLoader();
         AirportRepository airportRepo = new AirportRepository();
         PassengerRepository passengerRepo = new PassengerRepository();
 
-        LoadResult<Airport> airportResult =
-                loader.loadIntoRepository(airportsPath, Airport.class, Airport::iataCode, airportRepo);
-        LoadResult<Passenger> passengerResult =
-                loader.loadIntoRepository(passengersPath, Passenger.class, Passenger::passportSeriesNum, passengerRepo);
+        LoadResult<Airport> airportResult = loader.loadIntoRepository(
+                airportsInput, Airport.class, Airport::iataCode, airportRepo);
+        LoadResult<Passenger> passengerResult = loader.loadIntoRepository(
+                passengersInput, Passenger.class, Passenger::passportSeriesNum, passengerRepo);
 
         System.out.printf("Аеропорти -> прочитано: %d, додано: %d, відкинуто: %d%n",
                 airportResult.readCount(), airportResult.addedCount(), airportResult.rejectedCount());
         System.out.printf("Пасажири  -> прочитано: %d, додано: %d, відкинуто: %d%n",
                 passengerResult.readCount(), passengerResult.addedCount(), passengerResult.rejectedCount());
 
-        System.out.println("\n=== 3. Відкинуті записи ===");
-        airportResult.rejected().forEach(r -> System.out.printf(
-                "Аеропорти [запис #%d, поле '%s']: %s%n", r.recordIndex(), r.field(), r.reason()));
-        passengerResult.rejected().forEach(r -> System.out.printf(
-                "Пасажири  [запис #%d, поле '%s']: %s%n", r.recordIndex(), r.field(), r.reason()));
+        ApiServer server = new ApiServer(port, airportRepo, passengerRepo);
+        registerShutdownHook(server, airportRepo, passengerRepo, airportsOutput, passengersOutput);
 
-        System.out.println("\n=== 4. Спроба завантажити broken.json ===");
-        AirportRepository dummyRepo = new AirportRepository();
-        LoadResult<Airport> brokenResult =
-                loader.loadIntoRepository(brokenPath, Airport.class, Airport::iataCode, dummyRepo);
-        System.out.printf("broken.json -> прочитано: %d, додано: %d, відкинуто: %d%n",
-                brokenResult.readCount(), brokenResult.addedCount(), brokenResult.rejectedCount());
+        server.start();
+        System.out.printf("Сервер запущено: http://localhost:%d%n", server.port());
+    }
 
-        System.out.println("\n=== 5. Зміна вмісту репозиторію та збереження у новий файл ===");
-        airportRepo.add(Airport.of("OSL", "Oslo"));
-        FileStorage<Airport> airportStorage = new FileStorage<>(Airport.class);
-        List<Airport> snapshotBeforeSave = airportRepo.findAllSortedByCityName();
-        airportStorage.save(exportedAirportsPath, snapshotBeforeSave);
-        System.out.println("Збережено аеропортів у файл: " + snapshotBeforeSave.size());
+    private static int readServerPort(String resourceName) throws IOException {
+        Properties props = new Properties();
+        try (InputStream in = Main.class.getClassLoader().getResourceAsStream(resourceName)) {
+            if (in != null) {
+                props.load(in);
+            } else {
+                Path fallback = Path.of("src/main/resources", resourceName);
+                if (Files.exists(fallback)) {
+                    try (InputStream fileIn = Files.newInputStream(fallback)) {
+                        props.load(fileIn);
+                    }
+                }
+            }
+        }
+        String rawPort = props.getProperty("server.port");
+        if (rawPort == null || rawPort.isBlank()) {
+            throw new IllegalStateException("Missing required property: server.port");
+        }
+        return Integer.parseInt(rawPort.trim());
+    }
 
-        System.out.println("\n=== 6. Повторне завантаження збереженого файлу ===");
-        List<Airport> reloaded = airportStorage.load(exportedAirportsPath);
-        System.out.println("Вміст після повторного завантаження збігається: " + snapshotBeforeSave.equals(reloaded));
+    private static void registerShutdownHook(
+            ApiServer server,
+            AirportRepository airportRepo,
+            PassengerRepository passengerRepo,
+            Path airportsOutput,
+            Path passengersOutput
+    ) {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("Зупинка сервера та збереження даних...");
+            try {
+                server.stop();
+            } catch (Exception ex) {
+                log.error("Failed to stop HTTP server cleanly during shutdown", ex);
+            }
 
-        System.out.println("\n=== 7. Підсумкове логування ===");
-        log.info("Lab 6 finished: airportsInRepo={}, passengersInRepo={}",
-                airportRepo.size(), passengerRepo.size());
+            try {
+                saveSnapshot(airportsOutput, new FileStorage<>(Airport.class), airportRepo.findAll());
+                saveSnapshot(passengersOutput, new FileStorage<>(Passenger.class), passengerRepo.findAll());
+                System.out.println("Дані репозиторіїв збережено.");
+            } catch (IOException ex) {
+                log.error("Failed to persist repository data during shutdown", ex);
+            }
+        }, "lab7-shutdown-hook"));
+    }
+
+    private static <T> void saveSnapshot(Path targetFile, FileStorage<T> storage, List<T> items) throws IOException {
+        Path parent = targetFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        storage.save(targetFile, items);
     }
 }

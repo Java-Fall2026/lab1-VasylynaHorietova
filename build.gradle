@@ -37,3 +37,11 @@ tasks.withType(JavaExec).configureEach {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.register('runBenchmark', JavaExec) {
+    group = 'application'
+    description = 'Runs SearchBenchmark comparing Map and List lookup'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ua.airline.repository.SearchBenchmark'
+    defaultCharacterEncoding = 'UTF-8'
+}

@@ -1,27 +1,29 @@
 package ua.airline.util;
 
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Locale;
+import java.time.LocalDateTime;
 
-class ValidationHelper {
+final class ValidationHelper {
 
-    static String requireNonBlank(String value, String fieldName) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    fieldName + ": очікується непорожній рядок, отримано: " + formatRaw(value)
-            );
-        }
-        return value.trim();
+    private ValidationHelper() {
     }
 
     static <T> T requireNonNull(T value, String fieldName, String expectedType) {
         if (value == null) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується " + expectedType + " (не null), отримано: null"
+                    fieldName + ": expected " + expectedType + " (non-null), got: null"
             );
         }
         return value;
+    }
+
+    static String requireNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    fieldName + ": expected non-blank string, got: " + FormatHelper.formatRaw(value)
+            );
+        }
+        return FormatHelper.normalizeTrimmed(value);
     }
 
     static LocalDate requireNotFutureDate(LocalDate date, String fieldName) {
@@ -29,7 +31,7 @@ class ValidationHelper {
         LocalDate today = LocalDate.now();
         if (date.isAfter(today)) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується дата <= " + today + ", отримано: " + date
+                    fieldName + ": expected date <= " + today + ", got: " + FormatHelper.formatDate(date)
             );
         }
         return date;
@@ -38,43 +40,47 @@ class ValidationHelper {
     static String requireIataCode(String code, String fieldName) {
         if (code == null || code.isBlank()) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується 3 латинські літери (напр. KBP), отримано: " + formatRaw(code)
+                    fieldName + ": expected 3 Latin letters (e.g. KBP), got: " + FormatHelper.formatRaw(code)
             );
         }
-        String normalized = code.trim().toUpperCase(Locale.ROOT);
+        String normalized = FormatHelper.normalizeUpperTrimmed(code);
         if (!normalized.matches("[A-Z]{3}")) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується 3 латинські літери (напр. KBP), отримано: " + formatRaw(code)
+                    fieldName + ": expected 3 Latin letters (e.g. KBP), got: " + FormatHelper.formatRaw(code)
             );
         }
         return normalized;
     }
 
-    static String requireAllowedValue(String value, String fieldName, List<String> allowedValues) {
-        if (value == null || value.isBlank()) {
+    static LocalDateTime requireAfter(LocalDateTime arrivalTime, LocalDateTime departureTime, String fieldName) {
+        requireNonNull(arrivalTime, fieldName, "LocalDateTime");
+        requireNonNull(departureTime, "departureTime", "LocalDateTime");
+        if (!arrivalTime.isAfter(departureTime)) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується одне зі значень " + allowedValues + ", отримано: " + formatRaw(value)
+                    fieldName + ": expected timestamp strictly after "
+                            + FormatHelper.formatDateTime(departureTime)
+                            + ", got: " + FormatHelper.formatDateTime(arrivalTime)
             );
         }
-        String normalized = value.trim().toUpperCase(Locale.ROOT);
-        if (!allowedValues.contains(normalized)) {
+        return arrivalTime;
+    }
+
+    static <T> T requireNotEqual(T candidate, T forbidden, String candidateCode, String forbiddenCode, String fieldName) {
+        requireNonNull(candidate, fieldName, forbidden.getClass().getSimpleName());
+        if (candidate.equals(forbidden)) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується одне зі значень " + allowedValues + ", отримано: " + formatRaw(value)
+                    fieldName + ": expected value different from " + forbiddenCode + ", got: " + candidateCode
             );
         }
-        return normalized;
+        return candidate;
     }
 
     static double requirePositive(double value, String fieldName) {
         if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0.0) {
             throw new IllegalArgumentException(
-                    fieldName + ": очікується значення > 0, отримано: " + value
+                    fieldName + ": expected value > 0, got: " + FormatHelper.formatMoney(value)
             );
         }
         return value;
-    }
-
-    private static String formatRaw(Object value) {
-        return value == null ? "null" : "\"" + value + "\"";
     }
 }

@@ -1,74 +1,99 @@
 package ua.airline;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import ua.airline.model.Airport;
-import ua.airline.model.Flight;
-import ua.airline.model.FlightTicket;
 import ua.airline.model.Passenger;
-import ua.airline.util.AirlineUtils;
+import ua.airline.repository.AirportRepository;
+import ua.airline.repository.PassengerRepository;
+import ua.airline.repository.SortOrder;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
+import java.util.stream.Stream;
 
 public class Main {
 
+    private static final Logger log = LoggerFactory.getLogger(Main.class);
+
     public static void main(String[] args) {
-        System.out.println("=== Успішні сценарії ===");
-
-        Airport kbp = Airport.of("kbp", "Kyiv");
-        Airport waw = Airport.of("waw", "Warsaw");
-        System.out.println(kbp);
-        System.out.println(waw);
-
-        Passenger passenger = new Passenger(
-                "AB123456",
-                "Василина Горєтова",
-                LocalDate.of(2006, 4, 19)
-        );
-        System.out.println(passenger);
-
-        LocalDateTime departure = LocalDateTime.of(2026, 12, 20, 9, 30);
-        LocalDateTime arrival = LocalDateTime.of(2026, 12, 20, 11, 10);
-        Flight flight = new Flight("PS-101", kbp, waw, departure, arrival, "scheduled");
-        System.out.println(flight);
-        System.out.println("Маршрут: " + AirlineUtils.route(flight));
-        System.out.println("Тривалість (хв): " + AirlineUtils.flightDurationMinutes(flight));
-
-        flight.setStatus("boarding");
-        System.out.println("Новий статус рейсу: " + flight.getStatus());
-
-        FlightTicket t1 = FlightTicket.of(flight, passenger, "economy", 2800.0);
-        FlightTicket t2 = FlightTicket.of(flight, passenger, "business", 6400.0);
-        System.out.println(t1);
-        System.out.println("t1.equals(t2): " + t1.equals(t2));
-
-        System.out.println("\n=== Невдалі сценарії ===");
-
-        checkFailure("Невалідний IATA", () -> Airport.of("KB1", "Kyiv"));
-        checkFailure("Порожнє ПІБ", () -> new Passenger("AB123456", "   ", LocalDate.of(2000, 1, 1)));
-        checkFailure("Дата народження у майбутньому", () -> new Passenger(
-                "AB123456", "Тест", LocalDate.now().plusDays(1)
+        System.out.println("=== 1. Наповнення двох доменних репозиторіїв ===");
+        AirportRepository airportRepo = new AirportRepository();
+        airportRepo.addAll(List.of(
+                Airport.of("WAW", "Warsaw"),
+                Airport.of("KBP", "Kyiv"),
+                Airport.of("FRA", "Frankfurt"),
+                Airport.of("AMS", "Amsterdam")
         ));
-        checkFailure("Однакові аеропорти", () -> new Flight(
-                "PS-102", kbp, kbp, departure, arrival, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Приліт раніше вильоту", () -> new Flight(
-                "PS-103", kbp, waw, arrival, departure, Flight.STATUS_SCHEDULED
-        ));
-        checkFailure("Невалідний статус", () -> flight.setStatus("FLYING"));
-        checkFailure("Невалідний клас квитка", () -> FlightTicket.of(
-                flight, passenger, "PREMIUM", 3000.0
-        ));
-        checkFailure("Ціна <= 0", () -> FlightTicket.of(
-                flight, passenger, FlightTicket.CLASS_ECONOMY, -10.0
-        ));
-    }
 
-    private static void checkFailure(String label, Runnable task) {
+        PassengerRepository passengerRepo = new PassengerRepository();
+        passengerRepo.addAll(List.of(
+                new Passenger("AB100001", "Vasylyna Horietova", LocalDate.of(2006, 4, 19)),
+                new Passenger("AB100002", "Andrii Koval", LocalDate.of(1998, 7, 12)),
+                new Passenger("CD200003", "Olena Bondar", LocalDate.of(2001, 2, 25)),
+                new Passenger("CD200004", "Maksym Tkach", LocalDate.of(1998, 11, 3))
+        ));
+        System.out.println("Аеропортів: " + airportRepo.size() + ", пасажирів: " + passengerRepo.size());
+
+        System.out.println("\n=== 2. Сортування за природним порядком та доменними критеріями ===");
+        List<Airport> naturalAirports = airportRepo.findAllSorted(Comparator.<Airport>naturalOrder());
+        System.out.println("Природний порядок аеропортів: " + naturalAirports);
+        System.out.println("За містом (DESC) і кодом (ASC): " + airportRepo.findAllSortedByCityDescThenIataAsc());
+        System.out.println("Пасажири за ім'ям: " + passengerRepo.findAllSortedByFullName());
+        System.out.println("Пасажири за датою народження (DESC) та ім'ям: " + passengerRepo.findAllSortedByBirthDateDescThenName());
+
+        System.out.println("\n=== 3. findAllSortedByIdentity у ASC та DESC ===");
+        System.out.println("ASC:  " + airportRepo.findAllSortedByIdentity(SortOrder.ASC));
+        System.out.println("DESC: " + airportRepo.findAllSortedByIdentity(SortOrder.DESC));
+
+        System.out.println("\n=== 4. TreeSet із власним компаратором ===");
+        Comparator<Airport> byCityLengthOnly = Comparator.comparingInt(a -> a.cityName().length());
+        TreeSet<Airport> lengthSet = new TreeSet<>(byCityLengthOnly);
+        lengthSet.add(Airport.of("KBP", "Kyiv"));   // довжина 4
+        lengthSet.add(Airport.of("FRA", "Rome"));   // довжина 4 — компаратор вважає рівним "Kyiv"
+        System.out.println("Елементів у TreeSet при додаванні двох міст довжини 4: " + lengthSet.size());
+
+        System.out.println("\n=== 5. Пошук за критеріями ===");
+        System.out.println("Підрядок міста 'ar': " + airportRepo.searchByCitySubstring("ar"));
+        System.out.println("Діапазон IATA [FRA..WAW]: " + airportRepo.searchByIataRange("FRA", "WAW"));
+        System.out.println("Префікс 'A' та довжина >= 5: " + airportRepo.searchByCityPrefixAndMinLength("A", 5));
+        System.out.println("Пасажири з 'AB' після 1995-01-01: "
+                + passengerRepo.searchByPassportPrefixAndBornAfter("AB", LocalDate.of(1995, 1, 1)));
+
+        System.out.println("\n=== 6. Пошук одного об'єкта та відсутній результат через Optional ===");
+        Optional<Airport> missingAirport = airportRepo.findFirstByExactCity("Tokyo");
+        String fallbackCity = missingAirport.map(Airport::cityName).orElse("аеропорт не знайдено");
+        System.out.println("Результат пошуку 'Tokyo': " + fallbackCity);
+
+        Optional<Passenger> foundPassenger = passengerRepo.findFirstByPassport("AB100001");
+        foundPassenger.ifPresent(p -> System.out.println("Знайдено пасажира: " + p.fullName()));
+
+        System.out.println("\n=== 7. Групування та агрегація ===");
+        Map<String, List<Airport>> groupedByInitial = airportRepo.groupByCityInitial();
+        System.out.println("Групи за першою літерою міста: " + groupedByInitial.keySet());
+        System.out.println("Кількість за літерою: " + airportRepo.countByCityInitial());
+        System.out.println("Сумарна довжина назв міст: " + airportRepo.totalCityNameLength());
+        System.out.println("Групування пасажирів за роком народження: " + passengerRepo.groupByBirthYear());
+        System.out.println("Середній рік народження за декадою: " + passengerRepo.averageBirthYearByDecade());
+        System.out.println("Сума років народження: " + passengerRepo.sumBirthYears());
+
+        System.out.println("\n=== 8. Одноразовість стріму ===");
+        Stream<Airport> onceStream = airportRepo.stream();
+        long countFirstPass = onceStream.count();
+        System.out.println("Перше споживання стріму, елементів: " + countFirstPass);
         try {
-            task.run();
-            System.out.println("[FAIL] " + label + " — виняток не виник");
-        } catch (IllegalArgumentException ex) {
-            System.out.println("[OK] " + label + " -> " + ex.getMessage());
+            long countSecondPass = onceStream.count();
+            System.out.println("Друге споживання стріму: " + countSecondPass);
+        } catch (IllegalStateException ex) {
+            log.error("Attempted to reuse an already consumed stream: {}", ex.getMessage());
+            System.out.println("Повторне використання стріму перехоплено: " + ex.getMessage());
         }
+
+        System.out.println("\n=== 9. Підсумкове логування ===");
+        log.info("Lab 5 demonstration completed successfully");
     }
 }

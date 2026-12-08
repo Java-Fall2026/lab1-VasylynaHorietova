@@ -1,5 +1,6 @@
 package ua.airline.model;
 
+import ua.airline.util.AirlineUtils;
 import ua.common.BaseEntity;
 
 import java.time.LocalDate;
@@ -13,46 +14,9 @@ public class Passenger extends BaseEntity {
 
     public Passenger(String passportSeriesNum, String fullName, LocalDate birthDate) {
         super();
-        this.passportSeriesNum = validatePassport(passportSeriesNum);
-        this.fullName = validateFullName(fullName);
-        this.birthDate = validateBirthDate(birthDate);
-    }
-
-    private static String validatePassport(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    "passportSeriesNum: очікується непорожній рядок, отримано: " + formatRaw(value)
-            );
-        }
-        return value.trim();
-    }
-
-    private static String validateFullName(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    "fullName: очікується непорожній рядок, отримано: " + formatRaw(value)
-            );
-        }
-        return value.trim();
-    }
-
-    private static LocalDate validateBirthDate(LocalDate value) {
-        if (value == null) {
-            throw new IllegalArgumentException(
-                    "birthDate: очікується LocalDate (не null), отримано: null"
-            );
-        }
-        LocalDate today = LocalDate.now();
-        if (value.isAfter(today)) {
-            throw new IllegalArgumentException(
-                    "birthDate: очікується дата <= " + today + ", отримано: " + value
-            );
-        }
-        return value;
-    }
-
-    private static String formatRaw(Object value) {
-        return value == null ? "null" : "\"" + value + "\"";
+        this.passportSeriesNum = AirlineUtils.validatePassportNumber(passportSeriesNum);
+        this.fullName = AirlineUtils.validatePassengerName(fullName);
+        this.birthDate = AirlineUtils.validateBirthDate(birthDate);
     }
 
     public String getPassportSeriesNum() {
@@ -70,7 +34,8 @@ public class Passenger extends BaseEntity {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof Passenger other)) return false;
+        if (o == null || getClass() != o.getClass()) return false;
+        Passenger other = (Passenger) o;
         return Objects.equals(passportSeriesNum, other.passportSeriesNum);
     }
 
@@ -84,7 +49,8 @@ public class Passenger extends BaseEntity {
         return "Passenger{" +
                 "passportSeriesNum='" + passportSeriesNum + '\'' +
                 ", fullName='" + fullName + '\'' +
-                ", birthDate=" + birthDate +
+                ", birthDate=" + AirlineUtils.formatDate(birthDate) +
+                ", createdAt=" + AirlineUtils.formatDateTime(getCreatedAt()) +
                 '}';
     }
 }

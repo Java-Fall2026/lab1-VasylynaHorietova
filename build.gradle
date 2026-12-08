@@ -15,7 +15,15 @@ repositories {
 
 dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.17'
-    runtimeOnly 'ch.qos.logback:logback-classic:1.5.26'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.5.18'
+
+    def jacksonVersion = '2.18.2'
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${jacksonVersion}"
+
+    implementation 'org.hibernate.validator:hibernate-validator:8.0.2.Final'
+    implementation 'org.glassfish.expressly:expressly:5.0.0'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

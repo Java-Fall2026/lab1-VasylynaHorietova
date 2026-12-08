@@ -1,5 +1,7 @@
 package ua.airline;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +23,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AirlineLab3Test {
@@ -30,9 +32,9 @@ class AirlineLab3Test {
     Path tempDir;
 
     @Test
-    @DisplayName("Should create valid Airport and Passenger objects with normalized fields")
+    @DisplayName("Should create valid Airport and Passenger objects")
     void shouldCreateValidObjects() {
-        Airport airport = Airport.of("  kbp ", "Kyiv");
+        Airport airport = Airport.of("KBP", "Kyiv");
         Passenger passenger = new Passenger("AB123456", "Vasylyna Horietova", LocalDate.of(2006, 4, 19));
 
         assertEquals("KBP", airport.iataCode());
@@ -78,11 +80,13 @@ class AirlineLab3Test {
     }
 
     @Test
-    @DisplayName("Should throw unchecked IllegalArgumentException for invalid domain arguments")
-    void shouldThrowIllegalArgumentExceptionForInvalidArguments() {
-        assertThrows(IllegalArgumentException.class, () -> Airport.of("12", "Kyiv"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new Passenger("AB123456", "Future Traveler", LocalDate.now().plusDays(1)));
+    @DisplayName("Should report constraint violations for invalid domain objects via Validator")
+    void shouldReportViolationsForInvalidDomainObjects() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        assertFalse(validator.validate(Airport.of("12", "Kyiv")).isEmpty());
+        assertFalse(validator.validate(
+                new Passenger("AB123456", "Future Traveler", LocalDate.now().plusDays(1))).isEmpty());
     }
 
     @Test

@@ -80,7 +80,7 @@ public class PassengerLoader {
 
         try {
             LocalDate birthDate = LocalDate.parse(columns[2].trim());
-            return new Passenger(columns[0], columns[1], birthDate);
+            return new Passenger(columns[0], columns[1], birthDate, "passenger@example.com", 0);
         } catch (DateTimeParseException | IllegalArgumentException ex) {
             throw new InvalidDataException("Line " + lineNumber + ": " + ex.getMessage(), ex);
         }

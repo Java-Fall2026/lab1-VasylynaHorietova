@@ -1,0 +1,18 @@
+[
+  { "iataCode": "KBP", "cityName": "Kyiv", "hubRating": 5, "countryCode": "UA" },
+  { "iataCode": "WAW", "cityName": "Warsaw", "hubRating": 4, "countryCode": "PL" },
+  { "iataCode": "FRA", "cityName": "Frankfurt", "hubRating": 5, "countryCode": "DE" },
+  { "iataCode": "AMS", "cityName": "Amsterdam", "hubRating": 5, "countryCode": "NL" },
+  { "iataCode": "MUC", "cityName": "Munich", "hubRating": 4, "countryCode": "DE" },
+  { "iataCode": "VIE", "cityName": "Vienna", "hubRating": 4, "countryCode": "AT" },
+  { "iataCode": "ZRH", "cityName": "Zurich", "hubRating": 5, "countryCode": "CH" },
+  { "iataCode": "PRG", "cityName": "Prague", "hubRating": 3, "countryCode": "CZ" },
+  { "iataCode": "BUD", "cityName": "Budapest", "hubRating": 3, "countryCode": "HU" },
+  { "iataCode": "OTP", "cityName": "Bucharest", "hubRating": 3, "countryCode": "RO" },
+  { "iataCode": "SOF", "cityName": "Sofia", "hubRating": 2, "countryCode": "BG" },
+  { "iataCode": "RIX", "cityName": "Riga", "hubRating": 3, "countryCode": "LV" },
+  { "iataCode": "KB2", "cityName": "", "hubRating": 3, "countryCode": "UA" },
+  { "iataCode": "BAD1", "cityName": "Berlin", "hubRating": 4, "countryCode": "DE" },
+  { "iataCode": "LHR", "cityName": "London", "hubRating": 10, "countryCode": "GB" },
+  { "iataCode": "KBP", "cityName": "Kyiv", "hubRating": 5, "countryCode": "UA" }
+]

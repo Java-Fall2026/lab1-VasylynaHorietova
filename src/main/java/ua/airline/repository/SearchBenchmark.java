@@ -24,7 +24,8 @@ public class SearchBenchmark {
         List<Passenger> generated = new ArrayList<>(ITEM_COUNT);
         LocalDate birthDate = LocalDate.of(1995, 5, 15);
         for (int i = 0; i < ITEM_COUNT; i++) {
-            generated.add(new Passenger("ID" + String.format("%06d", i), "Passenger " + i, birthDate));
+            generated.add(new Passenger("ID" + String.format("%06d", i), "Passenger " + i, birthDate,
+        "user" + i + "@example.com", 0));
         }
         repository.addAll(generated);
 

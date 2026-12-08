@@ -9,76 +9,71 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Loads {@link Airport} entries from a UTF-8 CSV file and skips malformed rows.
+ * Loads {@link Airport} entries from a CSV file while skipping malformed rows.
  */
 public class AirportLoader {
 
     private static final Logger log = LoggerFactory.getLogger(AirportLoader.class);
 
-    public List<Airport> loadAirports(Path filePath) {
-        if (filePath == null) {
-            log.error("Cannot load airports: target path is null");
-            return Collections.emptyList();
+    public List<Airport> loadAirports(Path file) {
+        Objects.requireNonNull(file, "file must not be null");
+        List<Airport> result = new ArrayList<>();
+        if (!Files.exists(file)) {
+            log.warn("Airport CSV file not found: {}", file);
+            return result;
         }
 
-        List<Airport> airports = new ArrayList<>();
-        int skippedCount = 0;
-
-        try (BufferedReader reader = Files.newBufferedReader(filePath, StandardCharsets.UTF_8)) {
-            log.info("Starting airport CSV import from {}", filePath);
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             int lineNumber = 0;
+            boolean headerSkipped = false;
 
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
-                if (lineNumber == 1) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                if (!headerSkipped && trimmed.toLowerCase().startsWith("iatacode,")) {
+                    headerSkipped = true;
                     continue;
                 }
 
                 try {
-                    airports.add(parseAirportLine(line, lineNumber));
+                    result.add(parseAirportLine(line, lineNumber));
                 } catch (InvalidDataException ex) {
-                    skippedCount++;
-                    log.warn("Skipped invalid row while reading {}: {}", filePath, ex.getMessage());
+                    log.warn("Skipping invalid airport row at line {}: {}", lineNumber, ex.getMessage());
                 }
             }
-        } catch (NoSuchFileException ex) {
-            log.error("Airport CSV file not found at {}: {}", filePath, ex.getMessage());
-            return Collections.emptyList();
         } catch (IOException ex) {
-            log.error("Failed to read airport CSV from {}: {}", filePath, ex.getMessage(), ex);
-            return Collections.emptyList();
-        } finally {
-            log.info("Finished airport CSV processing for {} (loaded: {}, skipped: {})",
-                    filePath, airports.size(), skippedCount);
+            log.error("Failed to read airport CSV file '{}': {}", file, ex.getMessage());
         }
 
-        return airports;
+        return result;
     }
 
     private Airport parseAirportLine(String line, int lineNumber) throws InvalidDataException {
-        if (line == null || line.isBlank()) {
-            throw new InvalidDataException("Line " + lineNumber + ": empty or blank row");
-        }
-
         String[] columns = line.split(",", -1);
-        if (columns.length != 2) {
-            throw new InvalidDataException(
-                    "Line " + lineNumber + ": expected 2 columns (iataCode,cityName), got " + columns.length
-            );
+        if (columns.length < 2) {
+            throw new InvalidDataException("Line " + lineNumber + ": expected at least 2 columns");
         }
 
-        try {
-            return Airport.of(columns[0], columns[1]);
-        } catch (IllegalArgumentException ex) {
-            throw new InvalidDataException("Line " + lineNumber + ": " + ex.getMessage(), ex);
+        String iataCode = columns[0].trim();
+        String cityName = columns[1].trim();
+
+        if (!iataCode.matches("^[A-Z]{3}$")) {
+            throw new InvalidDataException("Line " + lineNumber + ": invalid IATA code '" + iataCode + "'");
         }
+        if (cityName.isEmpty()) {
+            throw new InvalidDataException("Line " + lineNumber + ": city name must not be blank");
+        }
+
+        return Airport.of(iataCode, cityName);
     }
 }
